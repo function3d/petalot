@@ -53,12 +53,20 @@ int temptable[8][2] = {
 const int TEMP_TABLE_ROWS = sizeof(temptable) / sizeof(temptable[0]);
 
 // Valid ADC window for a connected thermistor. An unplugged probe reads ~0
-// (A0 pulled to GND by the 2k) and a shorted one ~1023; anything in between is
-// a real reading. The hotend only works around minT (>=180 C), so cold ambient
-// is not measured accurately and is reported as T_AMBIENT_MIN below.
-const int AR_MIN = 4;
+// (A0 pulled to GND by the 2k) and a shorted one ~1023; anything above 1 is a
+// real reading. The table starts at 10 C, so cold ambient is extrapolated and
+// reported as T_AMBIENT_MIN; a cold-start rise check below catches a sensor
+// that is connected but not responding to the heater.
+const int AR_MIN = 1;
 const int AR_MAX = 1021;
 const double T_AMBIENT_MIN = 25;
+const int COLD_START_AR = 17;       // below the calibrated 10 C table point
+const int COLD_START_RISE = 3;      // ADC counts that prove the NTC responds
+const unsigned long COLD_START_TIMEOUT = 10 * 1000;
+
+bool coldStartChecking = false;
+int coldStartAR = 0;
+unsigned long coldStartTime = 0;
 
 // Sub-degree fractional temperature interpolation gives smoother control but
 // reacts to ADC noise (can show a 209 more often near 210). Uncomment to use
@@ -114,9 +122,16 @@ void start() {
     bottleCounted = false;
     status = "working";
     tempLastStart = millis();
+    coldStartChecking = false;
     AR = analogRead(PIN_THERMISTER);
     if (AR > AR_MIN && AR < AR_MAX) {
       Thermister_ESP8266();
+      if (AR < COLD_START_AR) {
+        coldStartAR = AR;
+        coldStartTime = millis();
+        if (coldStartTime == 0) coldStartTime = 1;
+        coldStartChecking = true;
+      }
     } else {
       T = NAN;
     }
@@ -155,7 +170,7 @@ void stop() {
   }
   tempLastStart = 0;
   heatWatchBadSince = 0;
-  resumeWaitTemp = false;
+  coldStartChecking = false;
 }
 
 void initHotend() {
@@ -164,27 +179,7 @@ void initHotend() {
     pinMode(LED_BUILTIN, OUTPUT);
   }
   pinMode(PIN_FILAMENT, INPUT);
-
-  // Only an OTA reboot carries a resume state. Restore the previous run, keep
-  // the motor off until the heater reaches target, and consume the flag so a
-  // later power cycle uses StartOnPower as usual.
-  if (OtaResumeState == 1) {
-    start();
-    if (tempLastStart > 0) {
-      // millis() starts at zero on boot; never let a long run underflow into
-      // an immediate Maxtime trip.
-      tempLastStart = (OtaResumeElapsedMs <= millis()) ? (millis() - OtaResumeElapsedMs) : 1;
-    }
-    resumeWaitTemp = true;
-    OtaResumed = true;
-  } else if (OtaResumeState == 2) {
-    // Machine was stopped before the update: stay stopped.
-  } else if (StartOnPower) {
-    start();
-  }
-  OtaResumeState = 0;
-  OtaResumeElapsedMs = 0;
-  saveConfiguration(false);
+  if (StartOnPower) start();
 
   if (To > maxT) To = workT;
 
@@ -527,6 +522,19 @@ void hotendReadTempTask() {
       Thermister_ESP8266();
     } else {
       T = NAN; // open/short thermistor: invalid reading
+    }
+
+    // Cold ambient can sit below the calibrated table. Allow it only if the
+    // NTC reacts to the heater shortly after start; otherwise it is an open or
+    // damaged sensor, not a cold room.
+    if (coldStartChecking) {
+      if (AR >= coldStartAR + COLD_START_RISE) {
+        coldStartChecking = false;
+      } else if (millis() - coldStartTime >= COLD_START_TIMEOUT) {
+        coldStartChecking = false;
+        LastStopReason = "Anomalous temperature reading, something wrong with thermistor";
+        stop();
+      }
     }
 
     Output = control();
