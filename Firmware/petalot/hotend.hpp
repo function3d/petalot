@@ -53,10 +53,10 @@ int temptable[8][2] = {
 const int TEMP_TABLE_ROWS = sizeof(temptable) / sizeof(temptable[0]);
 
 // Valid ADC window for a connected thermistor. An unplugged probe reads ~0
-// (A0 pulled to GND by the 2k) and a shorted one ~1023; anything above 1 is a
-// real reading. The table starts at 10 C, so cold ambient is extrapolated and
-// reported as T_AMBIENT_MIN; a cold-start rise check below catches a sensor
-// that is connected but not responding to the heater.
+// (A0 pulled to GND by the 2k) and a shorted one ~1023. Very cold readings can
+// be 0-1, so those are allowed only during a short cold-start probe: the NTC
+// must rise within COLD_START_TIMEOUT or the machine stops. The table starts
+// at 10 C, so cold ambient is extrapolated and reported as T_AMBIENT_MIN.
 const int AR_MIN = 1;
 const int AR_MAX = 1021;
 const double T_AMBIENT_MIN = 25;
@@ -124,13 +124,17 @@ void start() {
     tempLastStart = millis();
     coldStartChecking = false;
     AR = analogRead(PIN_THERMISTER);
-    if (AR > AR_MIN && AR < AR_MAX) {
-      Thermister_ESP8266();
-      if (AR < COLD_START_AR) {
+    if (AR < AR_MAX) {
+      if (AR <= AR_MIN || AR < COLD_START_AR) {
+        // Cold reading (including AR=0): let the machine start and heat.
+        // The cold-start probe stops it only if AR does not rise.
+        T = T_AMBIENT_MIN;
         coldStartAR = AR;
         coldStartTime = millis();
         if (coldStartTime == 0) coldStartTime = 1;
         coldStartChecking = true;
+      } else {
+        Thermister_ESP8266();
       }
     } else {
       T = NAN;
@@ -518,17 +522,25 @@ void hotendReadTempTask() {
     int avgAR = (AR + lastAR) / 2;
     lastAR = AR;
 
-    if (avgAR > AR_MIN && avgAR < AR_MAX) {
-      Thermister_ESP8266();
+    if (avgAR < AR_MAX) {
+      if (coldStartChecking || avgAR <= AR_MIN || avgAR < COLD_START_AR) {
+        // During cold-start probe accept AR=0; elsewhere treat 0-1 as open.
+        T = T_AMBIENT_MIN;
+        if (!coldStartChecking && avgAR <= AR_MIN) {
+          T = NAN;
+        }
+      } else {
+        Thermister_ESP8266();
+      }
     } else {
-      T = NAN; // open/short thermistor: invalid reading
+      T = NAN; // shorted thermistor: invalid reading
     }
 
     // Cold ambient can sit below the calibrated table. Allow it only if the
     // NTC reacts to the heater shortly after start; otherwise it is an open or
     // damaged sensor, not a cold room.
     if (coldStartChecking) {
-      if (AR >= coldStartAR + COLD_START_RISE) {
+      if (avgAR >= coldStartAR + COLD_START_RISE) {
         coldStartChecking = false;
       } else if (millis() - coldStartTime >= COLD_START_TIMEOUT) {
         coldStartChecking = false;
