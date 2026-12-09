@@ -13,7 +13,7 @@ const uint16_t REAL_STEPS_PER_REV = STEPS_PER_REVOLUTION * MICROSTEPPING; // 320
 
 // Gearbox calibration lives in conf.hpp: GearRatio (motor revolutions per
 // output revolution) and DriveCmPerRev (filament cm per output revolution).
-// Defaults are 46/29 on older boards and 50/29 on PCB 1503.
+// Defaults are 46/29 on every board; a different gearbox is a setting.
 inline float stepperRevsPerCm() {
   return (float)(GearRatio / DriveCmPerRev);
 }

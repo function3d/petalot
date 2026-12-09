@@ -18,7 +18,7 @@
 <img alt="Petalot" src="https://function3d.xyz/wp-content/uploads/2026/04/IMG_20260404_165417.webp" />
 
  - [Cómprala ya montada](https://function3d.xyz/shop/)
- - **ACTUALIZACIÓN**: el firmware que necesitas depende de la versión de tu PCB — v1.4.5 (DIY) y v1.5.1/v1.5.2/v1.5.3 (comercial). Ver el [README del firmware](Firmware/README.md).
+ - **ACTUALIZACIÓN**: el firmware que necesitas depende de la versión de tu PCB — v1.4.5 (DIY) y v1.5.1/v1.5.2 (comercial; la PCB v1.5.3 usa el firmware de v1.5.2). Ver el [README del firmware](Firmware/README.md).
  - **PCB recomendada**: [v1.5.3, ensamblada por JLCPCB](https://github.com/function3d/petalot/raw/master/Schematic/Gerber_v1.5.3_2026-11-27.zip). Sube el gerber, el [BOM](https://github.com/function3d/petalot/raw/master/Schematic/assembly/BOM_JLCPCB_v1.5.3_full.csv) y el [CPL](https://github.com/function3d/petalot/raw/master/Schematic/assembly/CPL_JLCPCB_v1.5.3_full.csv) a [jlcpcb.com](https://jlcpcb.com/?from=FUNC) y pide PCB Assembly. Todo va soldado menos el DC-DC, el A4988 y el Wemos, que son módulos enchufables. Ver las [notas de montaje](Schematic/assembly/README.md).
  - **PCB v1.1 DIY antigua**: [gerber v1.1](https://github.com/function3d/petalot/raw/master/Schematic/Gerber_v1.1_2023-01-02.zip). Hay que soldar todos los componentes a mano. Sigue disponible, pero no se recomienda para montajes nuevos.
  - [Esquema](https://github.com/function3d/petalot/tree/master/Schematic)

@@ -3,27 +3,25 @@
 # PETALOT Firmware
 
 There is **one firmware**, built separately for each hardware revision. The
-four builds share the same web UI; they differ in the microcontroller pin
-mapping (defined in `pins.hpp`) and in the default gear ratio (1:46 on older
-boards, 1:50 on v1.5.3). Pick the `.bin` that matches the hardware you have
-installed.
+three builds share the same web UI; they differ only in the microcontroller pin
+mapping (defined in `pins.hpp`). Pick the `.bin` that matches the hardware you
+have installed.
 
 ## Which firmware do I need?
 
 | PCB version | Firmware file | Availability |
 | --- | --- | --- |
-| **v1.4.5** | [`petalot.1.4.5-v1.6.13.bin`](petalot/build/esp8266.esp8266.d1_mini_clone/petalot.1.4.5-v1.6.13.bin) | **DIY** — the only board released publicly. |
-| **v1.5.1** | [`petalot.1.5.1-v1.6.13.bin`](petalot/build/esp8266.esp8266.d1_mini_clone/petalot.1.5.1-v1.6.13.bin) | **Commercial**. |
-| **v1.5.2** | [`petalot.1.5.2-v1.6.13.bin`](petalot/build/esp8266.esp8266.d1_mini_clone/petalot.1.5.2-v1.6.13.bin) | **Commercial**. |
-| **v1.5.3** | [`petalot.1.5.3-v1.6.13.bin`](petalot/build/esp8266.esp8266.d1_mini_clone/petalot.1.5.3-v1.6.13.bin) | **Commercial** (current, 1:50 gearbox). |
+| **v1.4.5** | [`petalot.1.4.5-v1.6.14.bin`](petalot/build/esp8266.esp8266.d1_mini_clone/petalot.1.4.5-v1.6.14.bin) | **DIY** — the only board released publicly. |
+| **v1.5.1** | [`petalot.1.5.1-v1.6.14.bin`](petalot/build/esp8266.esp8266.d1_mini_clone/petalot.1.5.1-v1.6.14.bin) | **Commercial**. |
+| **v1.5.2** | [`petalot.1.5.2-v1.6.14.bin`](petalot/build/esp8266.esp8266.d1_mini_clone/petalot.1.5.2-v1.6.14.bin) | **Commercial** (also for v1.5.3 boards). |
 
 - If you built your own PETALOT from the public files, your PCB is the **v1.4.5**.
-- Versions **v1.5.1**, **v1.5.2** and **v1.5.3** are only fitted on commercially
-  sold machines.
-- **v1.5.3** uses the same pin map as **v1.5.2**; only the gearbox ratio
-  changes. The v1.5.3 gerber is an assembled board revision: all parts are
-  soldered except the DC-DC, A4988 and Wemos, which plug into headers. Both gear
-  ratio and filament-per-turn remain adjustable in Settings for retrofits.
+- Versions **v1.5.1** and **v1.5.2** are only fitted on commercially sold
+  machines.
+- The **v1.5.3** assembled board is the same PCB as **v1.5.2** (same pin map):
+  use the **v1.5.2** firmware. Its 1:50 gearbox is set in Settings, not by the
+  firmware flavour. Both gear ratio and filament-per-turn remain adjustable for
+  retrofits.
 
 > Do not flash a firmware that does not match your hardware revision.
 
@@ -33,25 +31,25 @@ installed.
 | --- | --- | --- |
 | ![PCB v1.4.5](PCB_v1.4.5.jpeg) | ![PCB v1.5.1](PCB_v1.5.1.jpeg) | ![PCB v1.5.2](PCB_v1.5.2.jpeg) |
 
-**v1.5.3** uses the same pin map as **v1.5.2**. The board revision in the public
-files is assembled by JLCPCB; it is identified by the 1:50 gearbox, not by a
-different pinout.
+**v1.5.3** uses the same PCB, pin map and firmware as **v1.5.2**. The v1.5.3
+gerber is an assembled board revision: all parts are soldered except the DC-DC,
+A4988 and Wemos, which plug into headers.
 
 ## Gear ratio calibration
 
 The extruder speed depends on two mechanical values, both editable in
 **Settings → General**:
 
-- **Gear ratio**: motor revolutions per output revolution. `46` on v1.4.5,
-  v1.5.1 and v1.5.2; `50` on v1.5.3.
+- **Gear ratio**: motor revolutions per output revolution. Default `46` for
+  every PCB. Set `50` in Settings if your machine has the 1:50 gearbox.
 - **Filament per output turn**: centimetres pushed by one output revolution.
   `29` on the standard drive pulley.
 
-The firmware picks the default from the hardware revision, so a matching
-`.bin` works out of the box. Change these values only when you retrofit a
-different gearbox or drive pulley. A wrong ratio changes the real extrusion
-speed and the filament statistics, because the machine has no closed-loop
-speed sensor.
+The default is the same for every hardware revision; a different gearbox is a
+machine setting, not a firmware flavour. Change these values only when you
+retrofit a different gearbox or drive pulley. A wrong ratio changes the real
+extrusion speed and the filament statistics, because the machine has no
+closed-loop speed sensor.
 
 A factory reset keeps the current gear ratio and filament-per-turn values,
 together with the PID tuning.
@@ -88,8 +86,8 @@ Use this if the device is not on your home Wi-Fi (for example, right out of the
 box, when you connect directly to its "PETALOT-XXXXXX" network).
 
 1. Download the `.bin` for your hardware from this repository
-   (`petalot.1.4.5-v1.6.13.bin`, `petalot.1.5.1-v1.6.13.bin`,
-   `petalot.1.5.2-v1.6.13.bin` or `petalot.1.5.3-v1.6.13.bin`).
+   (`petalot.1.4.5-v1.6.14.bin`, `petalot.1.5.1-v1.6.14.bin` or
+   `petalot.1.5.2-v1.6.14.bin`).
 2. Open the web UI and go to **Settings → Advanced → Firmware Update**, pick the
    file and click **Update**. (Or browse to `http://<device-ip>/update` — the
    built-in update page available on **every** firmware version.)
@@ -103,8 +101,7 @@ box, when you connect directly to its "PETALOT-XXXXXX" network).
    | --- | --- |
    | `1405` | v1.4.5 |
    | `1501` | v1.5.1 |
-   | `1502` | v1.5.2 |
-   | `1503` | v1.5.3 (1:50 gearbox) |
+   | `1502` | v1.5.2 (and v1.5.3, same PCB) |
 
 3. Set `VERSION` to the firmware version you are publishing (e.g. `1600`).
    `VERSION` is independent of the PCB revision and is what the online update

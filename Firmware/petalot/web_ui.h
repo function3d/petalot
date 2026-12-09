@@ -1962,15 +1962,9 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
             let semanticVersion = parseInt(versionParts[0] + versionParts[1] + versionParts[2]);
 
             const fwVer = versionParts.slice(0, 3).join('.');
-            // pcbVer is the board (locked at first boot); fwPcb is what the
-            // running binary was built for. They only differ if someone
-            // flashed the wrong PCB flavour, so flag it in the footer.
-            const hwPcb = data.pcbVer || data.fwPcb;
-            let pcbLabel = hwPcb ? `PCB ${formatVersion(hwPcb)}` : '';
-            if (hwPcb && data.fwPcb && data.fwPcb != hwPcb) {
-              pcbLabel += ` / fw ${formatVersion(data.fwPcb)}`;
-            }
-            document.getElementById('version').innerText = pcbLabel ? `v${fwVer} (${pcbLabel})` : `v${fwVer}`;
+            const shownPcb = data.pcbVer || data.fwPcb;
+            const hwVer = shownPcb ? formatVersion(shownPcb) : '';
+            document.getElementById('version').innerText = hwVer ? `v${fwVer} (PCB ${hwVer})` : `v${fwVer}`;
 
             if (semanticVersion > 152) {
                 document.getElementById('setting-oled').style.display = 'flex';
@@ -1984,8 +1978,8 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
           document.getElementById('msg-temp').innerText = t('msg.minmax', {min: data.minT, max: data.maxT});
           document.getElementById('msg-speed').innerText = t('msg.minmax', {min: data.minV, max: data.maxV});
 
-          // Update target = registered board, not the running binary, so a
-          // mis-flashed flavour cannot drag the user onto the wrong track.
+          // Update target = registered board. fwPcb is only a fallback for a
+          // config written by a firmware that never registered one.
           updatePcbVer = data.pcbVer || data.fwPcb || '';
 
           const form = document.getElementById('settings-form');

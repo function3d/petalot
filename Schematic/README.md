@@ -8,8 +8,9 @@ Order it assembled at JLCPCB. All parts are soldered except the DC-DC, A4988 and
 Wemos, which plug into the board. The assembly files and order notes are in
 [`assembly/`](assembly/README.md).
 
-The PCB v1.5.2 and v1.5.3 share the same pin map. The difference is the gearbox
-ratio used by the firmware: 1:46 on v1.5.2 and 1:50 on v1.5.3.
+The PCB v1.5.2 and v1.5.3 are the same board (same pin map, same firmware). They
+only differ in the gearbox shipped with the kit: set its ratio (1:46 or 1:50) in
+Settings. There is no separate firmware for v1.5.3.
 
 ## PCB v1.1 — legacy DIY
 

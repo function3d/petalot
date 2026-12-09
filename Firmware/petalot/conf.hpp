@@ -43,13 +43,10 @@ int pcbVer = 0; // Registered PCB version (locked at first boot)
 
 // Mechanical calibration. The gearbox ratio is motor revolutions per output
 // revolution; DriveCmPerRev is how much filament one output revolution pushes.
-// PCB 1503 (v1.5.3) ships with a 1:50 gearbox, older boards use 1:46. Both
-// values stay configurable so a gearbox retrofit needs no new board revision.
-#if PCB >= 1503
-  #define GEAR_RATIO_DEFAULT 50.0
-#else
-  #define GEAR_RATIO_DEFAULT 46.0
-#endif
+// The gearbox is a machine setting, not a board revision: every PCB defaults to
+// 1:46 and any retrofit (1:50 included) is set in Settings.
+// TODO: switch this default to 50.0 in a future firmware version.
+#define GEAR_RATIO_DEFAULT 46.0
 #define DRIVE_CM_PER_REV_DEFAULT 29.0
 #define GEAR_RATIO_MIN 10.0
 #define GEAR_RATIO_MAX 100.0
@@ -581,6 +578,13 @@ void initConf() {
     Serial.print("[INFO] First boot: locking PCB version to ");
     Serial.println(PCB);
     pcbVer = PCB;
+    doc["pcbVer"] = pcbVer;
+    saveConfiguration(false);
+  } else if (pcbVer == 1503) {
+    // 1503 was only ever a 1502 board with a 1:50 gearbox preset; that flavour
+    // no longer exists. Roll the registry back so updates keep resolving.
+    Serial.println("[INFO] PCB 1503 folded into 1502");
+    pcbVer = 1502;
     doc["pcbVer"] = pcbVer;
     saveConfiguration(false);
   }
