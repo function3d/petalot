@@ -123,8 +123,8 @@ bool apPasswordValid(const String &p) {
   return true;
 }
 
-// Embedded marker so /updatecheck can identify the PCB version of a binary
-// without writing it to flash. Kept in the image even with --gc-sections.
+// Embedded marker so the web UI can identify the PCB version of a binary
+// before uploading it. Kept in the image even with --gc-sections.
 #define STRINGIFY_(x) #x
 #define STRINGIFY(x) STRINGIFY_(x)
 const char PCB_MAGIC[] PROGMEM __attribute__((used)) = "PETALOT-PCB-" STRINGIFY(PCB);
@@ -138,6 +138,10 @@ String printConf(bool plus = true) {
   StaticJsonDocument<1536> conf;
   conf = doc;
   conf["apSsid"] = apSsidName();
+  // Always report the PCB of the running binary, never the value that was
+  // saved by whichever firmware wrote the config file last. The UI compares it
+  // with pcbVer (the registered board) to spot a wrong-flavour flash.
+  conf["fwPcb"] = PCB;
   if (plus) {
     conf["version"] = version;
     conf["minT"] = minT;
@@ -197,7 +201,7 @@ void saveConfiguration(bool reset = true) {
   doc["MotorOnTo"] = MotorOnTo;
   if (pcbVer > 0) doc["pcbVer"] = pcbVer;
   // PCB baked into the running binary. pcbVer stays the registered hardware;
-  // this one is what /updatecheck actually enforces and what the UI should show.
+  // this one is what the UI uses to pick and validate the update binary.
   doc["fwPcb"] = PCB;
   if (serializeJson(doc, file) == 0) {
     msg = "Failed to write to file";
@@ -550,6 +554,10 @@ void listFiles() {
 }
 
 void initConf() {
+  // The web UI scans downloaded .bin files for this marker before flashing
+  // them, so it must stay in the image: --gc-sections drops it unless the
+  // sketch references it. This boot line is that reference.
+  Serial.println(FPSTR(PCB_MAGIC));
 
 #if defined(ESP8266)
   if (!LittleFS.begin()) {

@@ -1962,9 +1962,15 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
             let semanticVersion = parseInt(versionParts[0] + versionParts[1] + versionParts[2]);
 
             const fwVer = versionParts.slice(0, 3).join('.');
-            const shownPcb = data.fwPcb || data.pcbVer;
-            const hwVer = shownPcb ? formatVersion(shownPcb) : '';
-            document.getElementById('version').innerText = hwVer ? `v${fwVer} (PCB ${hwVer})` : `v${fwVer}`;
+            // pcbVer is the board (locked at first boot); fwPcb is what the
+            // running binary was built for. They only differ if someone
+            // flashed the wrong PCB flavour, so flag it in the footer.
+            const hwPcb = data.pcbVer || data.fwPcb;
+            let pcbLabel = hwPcb ? `PCB ${formatVersion(hwPcb)}` : '';
+            if (hwPcb && data.fwPcb && data.fwPcb != hwPcb) {
+              pcbLabel += ` / fw ${formatVersion(data.fwPcb)}`;
+            }
+            document.getElementById('version').innerText = pcbLabel ? `v${fwVer} (${pcbLabel})` : `v${fwVer}`;
 
             if (semanticVersion > 152) {
                 document.getElementById('setting-oled').style.display = 'flex';
@@ -1978,7 +1984,9 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
           document.getElementById('msg-temp').innerText = t('msg.minmax', {min: data.minT, max: data.maxT});
           document.getElementById('msg-speed').innerText = t('msg.minmax', {min: data.minV, max: data.maxV});
 
-          updatePcbVer = data.fwPcb || data.pcbVer || '';
+          // Update target = registered board, not the running binary, so a
+          // mis-flashed flavour cannot drag the user onto the wrong track.
+          updatePcbVer = data.pcbVer || data.fwPcb || '';
 
           const form = document.getElementById('settings-form');
 
@@ -2110,20 +2118,40 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
 
       msgEl.className = 'msg';
       msgEl.textContent = t('msg.updating');
-      const fd = new FormData();
-      fd.append('firmware', file);
 
-      fetch('/updatecheck', { method: 'POST', body: fd })
-        .then(r => {
-          if (r.ok) {
-            fetch('/set?status=0');
-            doRealUpdate(file, msgEl);
-          } else {
+      fileHasPcbMarker(file, updatePcbVer)
+        .then(ok => {
+          if (!ok) {
             msgEl.className = 'msg warn';
             msgEl.textContent = t('msg.updateMismatch', {pcb: updatePcbVer});
+            return;
           }
+          fetch('/set?status=0');
+          doRealUpdate(file, msgEl);
         })
-        .catch(() => waitForReboot());
+        .catch(() => {
+          msgEl.className = 'msg warn';
+          msgEl.textContent = t('msg.updateError');
+        });
+    }
+
+    // The firmware image embeds "PETALOT-PCB-<pcb>" (see PCB_MAGIC in
+    // conf.hpp). Checking it here in the browser is deterministic: the
+    // device-side stream gate (/updatecheck) proved unreliable on hardware.
+    function fileHasPcbMarker(file, pcb) {
+      if (!pcb) return Promise.resolve(false);
+      const needle = new TextEncoder().encode('PETALOT-PCB-' + pcb);
+      return file.arrayBuffer().then(buf => {
+        const hay = new Uint8Array(buf);
+        const last = hay.length - needle.length;
+        for (let i = 0; i <= last; i++) {
+          if (hay[i] !== needle[0]) continue;
+          let j = 1;
+          while (j < needle.length && hay[i + j] === needle[j]) j++;
+          if (j === needle.length) return true;
+        }
+        return false;
+      });
     }
 
     function doRealUpdate(file, msgEl) {
@@ -2173,9 +2201,9 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
     // --- Online update (GitHub manifest) -------------------------------------
     // --- Online update ------------------------------------------------------
     // The browser is the one with Internet: it reads the manifest and downloads
-    // the .bin from GitHub, then uploads it to the device through the same
-    // /updatecheck + /update path as the manual update. The device never does
-    // any HTTPS request, so there is no TLS/watchdog strain on it.
+    // the .bin from GitHub, checks the PCB marker in the bytes and uploads it
+    // to the device through the same /update path as the manual update. The
+    // device never does any HTTPS request, so there is no TLS/watchdog strain.
     const UPDATE_BASE = 'https://raw.githubusercontent.com/function3d/petalot/master/Firmware/petalot/build/esp8266.esp8266.d1_mini_clone/';
     let onlineUpdateUrl = '';
 
@@ -2245,19 +2273,17 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
 
     function uploadFirmware(file) {
       const msgEl = document.getElementById('upd-status');
-      const fd = new FormData();
-      fd.append('firmware', file);
-      return fetch('/updatecheck', { method: 'POST', body: fd })
-        .then(r => {
-          if (!r.ok) {
+      return fileHasPcbMarker(file, updatePcbVer)
+        .then(ok => {
+          if (!ok) {
             msgEl.className = 'msg warn';
             msgEl.textContent = t('msg.updateMismatch', {pcb: updatePcbVer});
             return;
           }
-          const fd2 = new FormData();
-          fd2.append('firmware', file);
+          const fd = new FormData();
+          fd.append('firmware', file);
           fetch('/set?status=0');
-          return fetch('/update?name=firmware', { method: 'POST', body: fd2 })
+          return fetch('/update?name=firmware', { method: 'POST', body: fd })
             .then(res => res.text())
             .then(txt => {
               if (txt.indexOf('Success') !== -1 || txt.indexOf('Reboot') !== -1) {
@@ -2268,7 +2294,10 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
               }
             });
         })
-        .catch(() => waitForReboot(60));
+        .catch(() => {
+          msgEl.className = 'msg warn';
+          msgEl.textContent = t('msg.updateError');
+        });
     }
 
     const inputSSID = document.getElementsByName('ssid')[0];
